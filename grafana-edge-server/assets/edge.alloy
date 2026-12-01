@@ -1,0 +1,60 @@
+// ---- Server logs: systemd journal -> Grafana Cloud Loki ----
+loki.relabel "journal" {
+	forward_to = []
+
+	rule {
+		source_labels = ["__journal__systemd_unit"]
+		target_label  = "unit"
+	}
+
+	rule {
+		source_labels = ["__journal_priority_keyword"]
+		target_label  = "level"
+	}
+
+	rule {
+		source_labels = ["__journal__transport"]
+		target_label  = "transport"
+	}
+}
+
+loki.source.journal "system" {
+	max_age       = "12h"
+	relabel_rules = loki.relabel.journal.rules
+	labels        = {job = "systemd-journal", host = constants.hostname}
+	forward_to    = [loki.write.grafana_cloud_loki.receiver]
+}
+
+// ---- GPU metrics: dcgm-exporter (docker, 127.0.0.1:9400) -> Grafana Cloud Prometheus ----
+prometheus.scrape "dcgm" {
+	targets         = [{"__address__" = "127.0.0.1:9400", "instance" = constants.hostname}]
+	job_name        = "dcgm-exporter"
+	scrape_interval = "15s"
+	forward_to      = [prometheus.remote_write.metrics_service.receiver]
+}
+
+prometheus.exporter.unix "mem" {
+	set_collectors = ["meminfo"]
+}
+
+prometheus.scrape "mem" {
+	targets         = prometheus.exporter.unix.mem.targets
+	job_name        = "node-meminfo"
+	scrape_interval = "15s"
+	forward_to      = [prometheus.relabel.mem.receiver]
+}
+
+prometheus.relabel "mem" {
+	forward_to = [prometheus.remote_write.metrics_service.receiver]
+
+	rule {
+		target_label = "instance"
+		replacement  = constants.hostname
+	}
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "node_memory_(MemTotal|MemAvailable|SwapTotal|SwapFree)_bytes"
+		action        = "keep"
+	}
+}
