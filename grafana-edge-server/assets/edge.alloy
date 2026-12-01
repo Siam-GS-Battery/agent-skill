@@ -1,6 +1,4 @@
 // ---- Server logs: systemd journal -> Grafana Cloud Loki ----
-// ponytail: journal only. On Ubuntu /var/log/syslog|auth.log|kern.log are rsyslog copies of the journal,
-// tailing them too would double-ingest. Add loki.source.file only for apps that log to files directly.
 loki.relabel "journal" {
 	forward_to = []
 
@@ -35,8 +33,6 @@ prometheus.scrape "dcgm" {
 	forward_to      = [prometheus.remote_write.metrics_service.receiver]
 }
 
-// ponytail: meminfo only. GB10 has unified memory, so "GPU memory" is system RAM and DCGM reports no framebuffer.
-// Drop set_collectors to get the full node_exporter set (CPU, disk, network) when needed.
 prometheus.exporter.unix "mem" {
 	set_collectors = ["meminfo"]
 }

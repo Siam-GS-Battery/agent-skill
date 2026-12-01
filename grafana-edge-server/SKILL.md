@@ -18,7 +18,14 @@ means making it send data; it does not mean building a new dashboard.
 | Prometheus datasource uid | `grafanacloud-prom` |
 | Logs dashboard | uid `server-logs-journal` - variables Host, Unit, Search |
 | GPU dashboard | uid `gpu-dcgm` - variable Host; overview table plus one series per host and GPU |
-| First host | an NVIDIA GB10 (aarch64) |
+
+## Target servers
+
+Add a row when a host is onboarded. `Host` is the value of the `host` / `instance` labels.
+
+| Host | Hardware | Arch | OS | NVIDIA driver | Onboarded |
+|---|---|---|---|---|---|
+| `gx10-883a` | NVIDIA GB10 (DGX Spark class, unified memory) | aarch64 | Ubuntu 24.04 | 580.173.02 | 2026-12-01 |
 
 Label contract the dashboards rely on:
 
@@ -73,6 +80,9 @@ panel joins on that, so never set them by hand to different values.
 - **Duplicate blocks.** Running the append twice leaves two `prometheus.scrape "dcgm"` blocks.
   Alloy keeps running on the old config, so everything looks healthy until the next reload
   or reboot, when it refuses to load. `verify.sh` checks for this.
+- **Journal only for system logs.** On Ubuntu `/var/log/syslog`, `auth.log` and `kern.log` are
+  rsyslog copies of the journal; tailing them too ingests every line twice. Add
+  `loki.source.file` only for apps that write their own log files.
 - **`alloy fmt` checks syntax only.** It passes a file with duplicate component names.
 - **GB10 / DGX Spark has unified memory.** `nvidia-smi` and DCGM return N/A for VRAM
   (`DCGM_FI_DEV_FB_*`), fan speed, memory clock and ECC. Use system RAM for memory, and tell
